@@ -6,7 +6,7 @@ from pandas.testing import assert_frame_equal
 import shutil
 import subprocess
 import tempfile
-from unittest.mock import patch, call
+from unittest.mock import MagicMock, patch, call
 
 import pandas as pd
 import pytest
@@ -561,6 +561,73 @@ def test_append_or_createdf_create_file_0size():
         patch_tocsv.assert_called_once_with(temp_file.name, sep="\t", index=False)
 
 
+@pytest.mark.parametrize(
+    "existing_rows, expected_delete_calls",
+    [
+        (pd.DataFrame({"ROW_ID": [1, 2], "ROW_VERSION": [1, 1]}), 1),
+        (pd.DataFrame(columns=["ROW_ID", "ROW_VERSION"]), 0),
+    ],
+    ids=["center_rows_exist", "no_center_rows"],
+)
+def test_delete_center_maf_rows(syn, existing_rows, expected_delete_calls):
+    """Only deletes rows when the center already has rows in the maf table"""
+    query_results = MagicMock()
+    query_results.asDataFrame.return_value = existing_rows
+    with patch.object(
+        syn, "tableQuery", return_value=query_results
+    ) as patch_query, patch.object(syn, "delete") as patch_delete:
+        process_mutation._delete_center_maf_rows(
+            syn=syn, maf_tableid="syn12345", center="SAGE"
+        )
+        patch_query.assert_called_once_with(
+            "SELECT ROW_ID, ROW_VERSION FROM syn12345 WHERE Center = 'SAGE'"
+        )
+        assert patch_delete.call_count == expected_delete_calls
+
+
+def test_split_and_store_maf_multiple_chunks(syn, annotation_paths):
+    """Each narrow maf chunk is written out and stored to the table
+    separately so no single upload exceeds the Synapse CSV size limit"""
+    columns = [{"name": "inBED"}, {"name": "colA"}, {"name": "colB"}]
+    chunk1 = pd.DataFrame({"colA": ["test"], "colB": ["bar"], "colC": [2]})
+    chunk2 = pd.DataFrame({"colA": ["foo"], "colB": ["baz"], "colC": [3]})
+
+    with patch.object(syn, "getTableColumns", return_value=columns), patch.object(
+        pd, "read_csv", return_value=[chunk1, chunk2]
+    ), patch.object(
+        process_mutation, "format_maf", side_effect=lambda df, center: df
+    ), patch.object(
+        process_mutation, "_delete_center_maf_rows"
+    ) as patch_delete, patch.object(
+        process_mutation, "append_or_createdf"
+    ) as patch_append, patch.object(
+        load, "store_table"
+    ) as patch_store_table, patch.object(
+        load, "store_file"
+    ) as patch_store_file, patch.object(
+        pd.DataFrame, "to_csv"
+    ) as patch_tocsv:
+        process_mutation.split_and_store_maf(
+            syn=syn,
+            center="SAGE",
+            maf_tableid="sy12345",
+            annotation_paths=annotation_paths,
+            flatfiles_synid="syn2345",
+        )
+        patch_delete.assert_called_once_with(
+            syn=syn, maf_tableid="sy12345", center="SAGE"
+        )
+        assert patch_append.call_count == 2
+        assert patch_tocsv.call_count == 2
+        assert patch_store_table.call_count == 2
+        patch_store_table.assert_called_with(
+            syn=syn, filepath=annotation_paths.narrow_maf_path, tableid="sy12345"
+        )
+        patch_store_file.assert_called_once_with(
+            syn=syn, filepath=annotation_paths.full_maf_path, parentid="syn2345"
+        )
+
+
 def test_split_and_store_maf(syn, annotation_paths):
     """Integration test, check splitting and storing of maf functions are
     called"""
@@ -588,12 +655,16 @@ def test_split_and_store_maf(syn, annotation_paths):
     ) as patch_readcsv, patch.object(
         process_mutation, "format_maf", return_value=exampledf
     ) as patch_format, patch.object(
+        process_mutation, "_delete_center_maf_rows"
+    ) as patch_delete, patch.object(
         process_mutation, "append_or_createdf"
     ) as patch_append, patch.object(
         load, "store_table"
     ) as patch_store_table, patch.object(
         load, "store_file"
-    ) as patch_store_file:
+    ) as patch_store_file, patch.object(
+        pd.DataFrame, "to_csv"
+    ) as patch_tocsv:
         process_mutation.split_and_store_maf(
             syn=syn,
             center=center,
@@ -602,13 +673,18 @@ def test_split_and_store_maf(syn, annotation_paths):
             flatfiles_synid="syn2345",
         )
         patch_getcols.assert_called_once_with("sy12345")
+        patch_delete.assert_called_once_with(
+            syn=syn, maf_tableid="sy12345", center=center
+        )
         patch_readcsv.assert_called_once_with(
             annotation_paths.merged_maf_path, sep="\t", chunksize=100000, comment="#"
         )
         patch_format.assert_called_once_with(exampledf, center)
 
-        assert patch_append.call_count == 2
-
+        patch_append.assert_called_once_with(exampledf, annotation_paths.full_maf_path)
+        patch_tocsv.assert_called_once_with(
+            annotation_paths.narrow_maf_path, sep="\t", index=False
+        )
         patch_store_table.assert_called_once_with(
             syn=syn, filepath=annotation_paths.narrow_maf_path, tableid="sy12345"
         )

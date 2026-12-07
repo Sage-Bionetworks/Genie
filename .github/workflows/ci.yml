@@ -99,6 +99,8 @@ jobs:
         pip install pytest pytest-cov
         pip install .
         if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+        # pandas 3 breaks existing dtype handling; keep tests on pandas 2
+        pip install "pandas>=2.0.0,<3.0.0"
     - name: Test with pytest
       run: |
         pytest tests/ --cov=genie --cov=genie_registry --cov-report=html

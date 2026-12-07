@@ -502,6 +502,23 @@ def format_maf(mafdf: pd.DataFrame, center: str) -> pd.DataFrame:
     return mafdf
 
 
+def _delete_center_maf_rows(syn: Synapse, maf_tableid: str, center: str) -> None:
+    """Deletes a center's existing rows in the narrow maf table so that
+    re-running mutation processing doesn't create duplicate rows
+
+    Args:
+        syn: Synapse connection
+        maf_tableid: Mutation table synapse id
+        center: Center
+
+    """
+    existing_rows = syn.tableQuery(
+        f"SELECT ROW_ID, ROW_VERSION FROM {maf_tableid} WHERE Center = '{center}'"
+    )
+    if not existing_rows.asDataFrame().empty:
+        syn.delete(existing_rows)
+
+
 # TODO: move to etl.py
 def split_and_store_maf(
     syn: Synapse,
@@ -525,6 +542,9 @@ def split_and_store_maf(
         for col in syn.getTableColumns(maf_tableid)
         if col["name"] != "inBED"
     ]
+    # Clear this center's rows first so a rerun after a partial
+    # upload doesn't duplicate rows
+    _delete_center_maf_rows(syn=syn, maf_tableid=maf_tableid, center=center)
     maf_chunks = pd.read_csv(
         annotation_paths.merged_maf_path, sep="\t", chunksize=100000, comment="#"
     )
@@ -532,13 +552,15 @@ def split_and_store_maf(
         maf_chunk = format_maf(maf_chunk, center)
         append_or_createdf(maf_chunk, annotation_paths.full_maf_path)
         narrow_maf_chunk = maf_chunk[narrow_maf_cols]
-        append_or_createdf(narrow_maf_chunk, annotation_paths.narrow_maf_path)
+        # Store each narrow maf chunk separately because Synapse
+        # rejects table uploads with CSVs larger than 1 GB.
+        # The narrow maf path is overwritten with each chunk.
+        narrow_maf_chunk.to_csv(annotation_paths.narrow_maf_path, sep="\t", index=False)
+        load.store_table(
+            syn=syn, filepath=annotation_paths.narrow_maf_path, tableid=maf_tableid
+        )
 
     # Store MAF flat file into synapse
     load.store_file(
         syn=syn, filepath=annotation_paths.full_maf_path, parentid=flatfiles_synid
-    )
-
-    load.store_table(
-        syn=syn, filepath=annotation_paths.narrow_maf_path, tableid=maf_tableid
     )
