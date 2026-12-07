@@ -87,6 +87,8 @@ RUN echo "source('renv/activate.R')" >> .Rprofile
 # the package is called from the directory
 RUN pip3 install --no-cache-dir -r requirements.txt
 RUN python3 setup.py develop
+# pandas 3 breaks existing dtype handling
+RUN pip3 install --no-cache-dir "pandas>=2.0.0,<3.0.0"
 # RUN pip3 install --no-cache-dir .
 
 WORKDIR /root/
