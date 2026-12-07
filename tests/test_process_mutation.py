@@ -104,6 +104,7 @@ class TestDtype:
                     "Reference_Allele": "object",
                     "Variant_Classification": "float64",
                     "Annotation_Status": "int64",
+                    "TRANSCRIPT_EXON": "float64",
                 },
                 process_mutation.KNOWN_STRING_COLS,
                 {
@@ -115,6 +116,7 @@ class TestDtype:
                     "Reference_Allele": "object",
                     "Variant_Classification": "object",
                     "Annotation_Status": "object",
+                    "TRANSCRIPT_EXON": "object",
                 },
             ),
             (
@@ -129,6 +131,7 @@ class TestDtype:
                     "Tumor_Seq_Allele2": "object",
                     "Tumor_Sample_Barcode": "object",
                     "Annotation_Status": "object",
+                    "TRANSCRIPT_EXON": "object",
                 },
                 process_mutation.KNOWN_STRING_COLS,
                 {
@@ -142,6 +145,7 @@ class TestDtype:
                     "Tumor_Seq_Allele2": "object",
                     "Tumor_Sample_Barcode": "object",
                     "Annotation_Status": "object",
+                    "TRANSCRIPT_EXON": "object",
                 },
             ),
         ],
