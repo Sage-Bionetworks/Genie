@@ -681,9 +681,7 @@ def test_split_and_store_maf(syn, annotation_paths):
         )
         patch_format.assert_called_once_with(exampledf, center)
 
-        patch_append.assert_called_once_with(
-            exampledf, annotation_paths.full_maf_path
-        )
+        patch_append.assert_called_once_with(exampledf, annotation_paths.full_maf_path)
         patch_tocsv.assert_called_once_with(
             annotation_paths.narrow_maf_path, sep="\t", index=False
         )

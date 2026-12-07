@@ -555,9 +555,7 @@ def split_and_store_maf(
         # Store each narrow maf chunk separately because Synapse
         # rejects table uploads with CSVs larger than 1 GB.
         # The narrow maf path is overwritten with each chunk.
-        narrow_maf_chunk.to_csv(
-            annotation_paths.narrow_maf_path, sep="\t", index=False
-        )
+        narrow_maf_chunk.to_csv(annotation_paths.narrow_maf_path, sep="\t", index=False)
         load.store_table(
             syn=syn, filepath=annotation_paths.narrow_maf_path, tableid=maf_tableid
         )
