@@ -88,8 +88,8 @@ MAF_COL_MAPPING = {
     "CDNA_POSITION": "cDNA_position",
     "N_DEPTH": "n_depth",
     "T_DEPTH": "t_depth",
+    "TRANSCRIPT_EXON": "Transcript_Exon",
 }
-
 
 # TODO: add to constants.py
 KNOWN_STRING_COLS = [
@@ -120,6 +120,7 @@ KNOWN_STRING_COLS = [
     "Annotation_Status",
     "Variant_Classification",
     "Transcript_Exon",
+    "TRANSCRIPT_EXON",
 ]
 
 # these are the required numeric columns in maf
